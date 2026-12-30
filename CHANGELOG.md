@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **`peck_function_register` accepts an `endpoint`.** An optional https address where the
+  service is called and paid for over HTTP 402. Such a listing also carries a `digest` over
+  its fields, because the AIP signature does not cover where one field ends and the next
+  begins. Listings without an endpoint are written exactly as before.
+
 - **HTTP transport: sessions are limited per client address.** Each address
   may hold up to `PECK_MCP_MAX_SESSIONS_PER_CLIENT` sessions (default 32;
   IPv6 counts per /64), and a further `initialize` gets `429` with
