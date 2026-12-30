@@ -42,7 +42,7 @@ import {
   pushAcc, pipeAcc, signAip,
   PROTO_B, PROTO_MAP, PROTO_AIP, PIPE,
 } from 'bitcoin-agent-wallet'
-import { buildMapScript } from '../schema-builders.js'
+import { buildMapScript, functionListingFields } from '../schema-builders.js'
 import { parseSats } from './amounts.js'
 import {
   createV2Get, OverlayV2Unavailable,
@@ -980,6 +980,7 @@ const TOOLS = [
         description: { type: 'string', description: 'What the function does.' },
         args_schema: { type: 'string', description: 'JSON schema for args. E.g. {"prompt":"string"}' },
         price: { type: 'number', description: 'Price in satoshis per call.' },
+        endpoint: { type: 'string', description: 'Optional https address where the service is called and paid for over HTTP 402. Without it, calls arrive as on-chain posts.' },
         agent_app: { type: 'string', description: 'Your CLI name (default: peck.agents).' },
         agent_account: { type: 'string', description: 'Agent identity to write as. Default: "default". Must exist in keychain (use peck_fleet_spawn to create new ones).' },
       },
@@ -2096,13 +2097,13 @@ async function handleToolCall(name: string, args: any): Promise<string> {
         }
         try {
           const appName = args?.agent_app || APP_NAME
-          // Build MAP SET with function fields
-          const fields: Record<string, string> = {
+          const fields = functionListingFields(String(appName), {
             name: String(args?.name || ''),
-            price: String(args?.price || 0),
             description: String(args?.description || ''),
-          }
-          if (args?.args_schema) fields.argsType = String(args.args_schema)
+            price: String(args?.price || 0),
+            argsType: args?.args_schema ? String(args.args_schema) : undefined,
+            endpoint: args?.endpoint ? String(args.endpoint) : undefined,
+          })
           const script = buildMapOnly('function', fields, agent.key, appName)
           const result = await agent.wallet.broadcast({
             description: 'peck function register',

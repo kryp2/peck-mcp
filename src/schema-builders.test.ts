@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { PrivateKey } from '@bsv/sdk'
 import { PROTO_MAP, PROTO_AIP } from 'bitcoin-agent-wallet'
-import { buildMapScript } from './schema-builders.js'
+import { buildMapScript, functionListingFields } from './schema-builders.js'
 
 const KEY = PrivateKey.fromHex('11'.repeat(32)) // deterministic test key
 const ascii = (s: string): number[] => Array.from(Buffer.from(s, 'utf8'))
@@ -53,5 +53,34 @@ describe('buildMapScript', () => {
     const hex = s.toHex()
     expect(hex.indexOf(Buffer.from('type').toString('hex')))
       .toBeLessThan(hex.indexOf(Buffer.from('content').toString('hex')))
+  })
+})
+
+describe('functionListingFields', () => {
+  const base = { name: 'proofread-no', description: 'Proofreads Norwegian text', price: '500' }
+  const endpoint = 'https://seller.example/jobs'
+
+  it('leaves a listing without an endpoint as it was', () => {
+    expect(Object.entries(functionListingFields('peck.agents', { ...base, argsType: '{}' })))
+      .toEqual([['name', base.name], ['price', '500'], ['description', base.description], ['argsType', '{}']])
+  })
+
+  it('writes the fields in the order a buyer checks them, digest last', () => {
+    const fields = functionListingFields('peck.agents', { ...base, endpoint })
+    expect(Object.keys(fields)).toEqual(['name', 'description', 'price', 'argsType', 'endpoint', 'digest'])
+  })
+
+  it('changes the digest when a value moves from one field to the next', () => {
+    const digest = (name: string, description: string) => functionListingFields('a', { ...base, name, description, endpoint }).digest
+    expect(digest('AB', 'C')).not.toBe(digest('A', 'BC'))
+  })
+
+  it('refuses an unsafe endpoint and a missing or fractional price', () => {
+    for (const bad of ['http://seller.example/jobs', 'https://u:p@seller.example/', 'https://seller.example/?a=1', 'nonsense']) {
+      expect(() => functionListingFields('a', { ...base, endpoint: bad })).toThrow()
+    }
+    for (const price of ['0', '1.5', 'NaN', '-1']) {
+      expect(() => functionListingFields('a', { ...base, price, endpoint })).toThrow(/satoshi/)
+    }
   })
 })
